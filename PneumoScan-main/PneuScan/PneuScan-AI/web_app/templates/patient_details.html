@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Patient Details | PneuScan AI</title>
+
+    <script>
+        (function () {
+            try {
+                const theme = localStorage.getItem("pneuscan-theme");
+                document.documentElement.setAttribute(
+                    "data-theme",
+                    theme === "dark" ? "dark" : "light"
+                );
+            } catch (e) {
+                document.documentElement.setAttribute("data-theme", "light");
+            }
+        })();
+    </script>
+
+    <style>
+        :root {
+            color-scheme: light;
+            --page-bg: #f3f6fb;
+            --card-bg: #ffffff;
+            --text: #243247;
+            --muted: #65748b;
+            --primary: #1769aa;
+            --primary-hover: #10558d;
+            --input-bg: #ffffff;
+            --input-border: #d5deea;
+            --focus-ring: rgba(39, 132, 213, 0.15);
+            --shadow: 0 5px 22px rgba(25, 50, 80, 0.08);
+            --error-bg: #fff0f0;
+            --error-text: #a52323;
+        }
+
+        html[data-theme="dark"] {
+            color-scheme: dark;
+            --page-bg: #111827;
+            --card-bg: #1f2937;
+            --text: #e5edf7;
+            --muted: #aab8ca;
+            --primary: #3b9be8;
+            --primary-hover: #2683d0;
+            --input-bg: #111c2d;
+            --input-border: #46556a;
+            --focus-ring: rgba(59, 155, 232, 0.2);
+            --shadow: 0 5px 22px rgba(0, 0, 0, 0.22);
+            --error-bg: #452629;
+            --error-text: #ffc3c3;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            min-height: 100vh;
+            font-family: Arial, Helvetica, sans-serif;
+            background: var(--page-bg);
+            color: var(--text);
+            padding: 30px 16px;
+            transition: background 0.2s, color 0.2s;
+        }
+
+        .container {
+            max-width: 850px;
+            margin: auto;
+        }
+
+        .topbar {
+            display: flex;
+            justify-content: flex-end;
+            margin-bottom: 12px;
+        }
+
+        .theme-toggle {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 14px;
+            border: 1px solid var(--input-border);
+            border-radius: 999px;
+            background: var(--card-bg);
+            color: var(--text);
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .theme-toggle:hover {
+            border-color: var(--primary);
+        }
+
+        button:focus-visible,
+        input:focus-visible,
+        select:focus-visible,
+        textarea:focus-visible {
+            outline: 3px solid var(--focus-ring);
+            outline-offset: 2px;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 28px;
+        }
+
+        .header h1 {
+            color: var(--primary);
+            font-size: 30px;
+            margin-bottom: 8px;
+        }
+
+        .header p {
+            color: var(--muted);
+            font-size: 15px;
+        }
+
+        .card {
+            background: var(--card-bg);
+            padding: 28px;
+            border-radius: 14px;
+            margin-bottom: 28px;
+            box-shadow: var(--shadow);
+            border: 1px solid rgba(130, 150, 175, 0.12);
+        }
+
+        .card h2 {
+            font-size: 21px;
+            margin-bottom: 22px;
+            color: var(--primary);
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 20px;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+        }
+
+        .full-width {
+            grid-column: 1 / -1;
+        }
+
+        label {
+            font-weight: 600;
+            margin-bottom: 8px;
+            font-size: 14px;
+        }
+
+        input[type="text"],
+        input[type="number"],
+        select,
+        textarea {
+            width: 100%;
+            padding: 12px 13px;
+            border: 1px solid var(--input-border);
+            border-radius: 7px;
+            font-size: 14px;
+            font-family: inherit;
+            background: var(--input-bg);
+            color: var(--text);
+            transition: background 0.2s, border-color 0.2s;
+        }
+
+        input::placeholder,
+        textarea::placeholder {
+            color: var(--muted);
+            opacity: 0.85;
+        }
+
+        input[type="text"]:focus,
+        input[type="number"]:focus,
+        select:focus,
+        textarea:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px var(--focus-ring);
+        }
+
+        textarea {
+            min-height: 100px;
+            resize: vertical;
+        }
+
+        .gender-options {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 20px;
+            padding-top: 8px;
+        }
+
+        .gender-options label {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            font-weight: normal;
+            cursor: pointer;
+            margin-bottom: 0;
+        }
+
+        .gender-options input {
+            width: auto;
+            accent-color: var(--primary);
+        }
+
+        .submit-btn {
+            margin-top: 24px;
+            width: 100%;
+            padding: 14px;
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .submit-btn:hover {
+            background: var(--primary-hover);
+        }
+
+        .error-message {
+            background: var(--error-bg);
+            color: var(--error-text);
+            padding: 12px;
+            border-radius: 7px;
+            margin-bottom: 18px;
+        }
+
+        .footer {
+            text-align: center;
+            font-size: 12px;
+            color: var(--muted);
+            padding: 8px;
+            line-height: 1.6;
+        }
+
+        @media (max-width: 650px) {
+            body {
+                padding: 18px 10px;
+            }
+
+            .card {
+                padding: 20px 15px;
+            }
+
+            .form-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .full-width {
+                grid-column: auto;
+            }
+
+            .header h1 {
+                font-size: 25px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+
+        <div class="topbar">
+            <button type="button" class="theme-toggle" id="themeToggle" aria-label="Switch to dark mode"
+                aria-pressed="false">
+                <span id="themeIcon" aria-hidden="true">🌙</span>
+                <span id="themeLabel">Dark mode</span>
+            </button>
+        </div>
+
+        <header class="header">
+            <h1>PneuScan AI</h1>
+            <p>Patient Registration</p>
+        </header>
+
+        <section class="card">
+            <h2>Patient Details</h2>
+
+            {% if error %}
+            <div class="error-message" role="alert">
+                {{ error }}
+            </div>
+            {% endif %}
+
+            <form action="{{ url_for('home') }}" method="POST">
+                <div class="form-grid">
+
+                    <div class="form-group">
+                        <label for="patient_name">Patient Name *</label>
+                        <input type="text" id="patient_name" name="patient_name"
+                            value="{{ form_data.get('patient_name', '') if form_data else '' }}"
+                            placeholder="Enter patient's full name" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="patient_id">Patient ID *</label>
+                        <input type="text" id="patient_id" name="patient_id"
+                            value="{{ form_data.get('patient_id', '') if form_data else '' }}"
+                            placeholder="Enter patient ID" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="patient_age">Age *</label>
+                        <input type="number" id="patient_age" name="patient_age"
+                            value="{{ form_data.get('patient_age', '') if form_data else '' }}" min="0" max="120"
+                            placeholder="Enter age" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Gender *</label>
+
+                        <div class="gender-options">
+                            {% set selected_gender = form_data.get('patient_gender', '') if form_data else '' %}
+
+                            <label>
+                                <input type="radio" name="patient_gender" value="Male" {% if selected_gender=='Male'
+                                    %}checked{% endif %} required>
+                                Male
+                            </label>
+
+                            <label>
+                                <input type="radio" name="patient_gender" value="Female" {% if selected_gender=='Female'
+                                    %}checked{% endif %}>
+                                Female
+                            </label>
+
+                            <label>
+                                <input type="radio" name="patient_gender" value="Other" {% if selected_gender=='Other'
+                                    %}checked{% endif %}>
+                                Other
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="form-group full-width">
+                        <label for="symptoms">Symptoms</label>
+
+                        <select id="symptoms" name="symptoms">
+                            <option value="">Select symptoms</option>
+
+                            {% for symptom in symptom_options|default([]) %}
+                            <option value="{{ symptom }}" {% if form_data and form_data.get('symptoms', '' )==symptom
+                                %}selected{% endif %}>
+                                {{ symptom }}
+                            </option>
+                            {% endfor %}
+
+                            {% if not symptom_options %}
+                            <option value="Cough" {% if form_data and form_data.get('symptoms')=='Cough' %}selected{%
+                                endif %}>Cough</option>
+                            <option value="Fever" {% if form_data and form_data.get('symptoms')=='Fever' %}selected{%
+                                endif %}>Fever</option>
+                            <option value="Shortness of breath" {% if form_data and
+                                form_data.get('symptoms')=='Shortness of breath' %}selected{% endif %}>Shortness of
+                                breath</option>
+                            <option value="Chest pain" {% if form_data and form_data.get('symptoms')=='Chest pain'
+                                %}selected{% endif %}>Chest pain</option>
+                            <option value="Fatigue" {% if form_data and form_data.get('symptoms')=='Fatigue'
+                                %}selected{% endif %}>Fatigue</option>
+                            <option value="Other" {% if form_data and form_data.get('symptoms')=='Other' %}selected{%
+                                endif %}>Other</option>
+                            {% endif %}
+                        </select>
+                    </div>
+
+                    <div class="form-group full-width">
+                        <label for="clinical_notes">Clinical Notes</label>
+                        <textarea id="clinical_notes" name="clinical_notes"
+                            placeholder="Enter relevant clinical notes (optional)">{{ form_data.get('clinical_notes', '') if form_data else '' }}</textarea>
+                    </div>
+
+                </div>
+
+                <button type="submit" class="submit-btn">
+                    Continue to X-ray Analysis
+                </button>
+            </form>
+        </section>
+
+        <footer class="footer">
+            PneuScan AI — Experimental AI-assisted chest X-ray analysis.<br>
+            Not a substitute for professional medical evaluation.
+        </footer>
+
+    </div>
+
+    <script>
+        const themeToggle = document.getElementById("themeToggle");
+        const themeIcon = document.getElementById("themeIcon");
+        const themeLabel = document.getElementById("themeLabel");
+        const root = document.documentElement;
+
+        function applyTheme(theme) {
+            const isDark = theme === "dark";
+
+            root.setAttribute("data-theme", isDark ? "dark" : "light");
+            themeIcon.textContent = isDark ? "☀️" : "🌙";
+            themeLabel.textContent = isDark ? "Light mode" : "Dark mode";
+
+            themeToggle.setAttribute(
+                "aria-label",
+                isDark ? "Switch to light mode" : "Switch to dark mode"
+            );
+
+            themeToggle.setAttribute("aria-pressed", String(isDark));
+        }
+
+        themeToggle.addEventListener("click", function () {
+            const currentTheme = root.getAttribute("data-theme");
+            const nextTheme = currentTheme === "dark" ? "light" : "dark";
+
+            applyTheme(nextTheme);
+
+            try {
+                localStorage.setItem("pneuscan-theme", nextTheme);
+            } catch (error) {
+                // Theme switching still works if browser storage is unavailable.
+            }
+        });
+
+        applyTheme(root.getAttribute("data-theme") || "light");
+    </script>
+
+</body>
+
+</html>

@@ -1,0 +1,8 @@
+# PneuScan AI - YOLO11n Dataset Configuration
+path: C:/Users/Asus/Downloads/rsna_yolo_clean
+train: images/train
+val: images/val
+test: images/test
+
+names:
+  0: pneumonia

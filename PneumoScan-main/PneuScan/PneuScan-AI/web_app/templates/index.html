@@ -1,0 +1,2801 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PneuScan AI - Diagnostic Center | Chest Radiography YOLO11n</title>
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap"
+        rel="stylesheet">
+
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <!-- Early Theme Initialization to Prevent Flicker -->
+    <script>
+        (function () {
+            try {
+                const storedTheme = localStorage.getItem("pneuscan-theme") || localStorage.getItem("pneuscan_theme") || "dark";
+                const isLight = storedTheme === "light";
+                document.documentElement.setAttribute("data-theme", isLight ? "light" : "dark");
+                if (isLight) {
+                    document.documentElement.classList.add("light-theme");
+                } else {
+                    document.documentElement.classList.remove("light-theme");
+                }
+            } catch (e) {
+                document.documentElement.setAttribute("data-theme", "dark");
+            }
+        })();
+    </script>
+
+    <style>
+        :root {
+            color-scheme: dark;
+            --bg-base: #070a12;
+            --sidebar-bg: #0b1120;
+            --sidebar-border: rgba(255, 255, 255, 0.08);
+            --card-bg: #0f172a;
+            --card-border: rgba(255, 255, 255, 0.08);
+            --card-hover: rgba(255, 255, 255, 0.12);
+            --glass-bg: rgba(15, 23, 42, 0.78);
+            --input-bg: rgba(30, 41, 59, 0.55);
+            --input-border: rgba(255, 255, 255, 0.12);
+            --primary-cyan: #06b6d4;
+            --primary-blue: #3b82f6;
+            --primary-hover: #0891b2;
+            --accent-emerald: #10b981;
+            --accent-rose: #f43f5e;
+            --accent-amber: #f59e0b;
+            --accent-purple: #a855f7;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --text-subtle: #64748b;
+            --shadow-subtle: 0 4px 20px rgba(0, 0, 0, 0.25);
+            --shadow-card: 0 10px 30px rgba(0, 0, 0, 0.35);
+            --sidebar-width: 270px;
+        }
+
+        html[data-theme="light"],
+        html.light-theme,
+        body.light-theme {
+            color-scheme: light;
+            --bg-base: #f1f5f9;
+            --sidebar-bg: #ffffff;
+            --sidebar-border: #e2e8f0;
+            --card-bg: #ffffff;
+            --card-border: #cbd5e1;
+            --card-hover: #94a3b8;
+            --glass-bg: rgba(255, 255, 255, 0.95);
+            --input-bg: #f8fafc;
+            --input-border: #cbd5e1;
+            --primary-cyan: #0284c7;
+            --primary-blue: #2563eb;
+            --primary-hover: #0369a1;
+            --accent-emerald: #059669;
+            --accent-rose: #e11d48;
+            --accent-amber: #d97706;
+            --accent-purple: #7e22ce;
+            --text-main: #0f172a;
+            --text-muted: #475569;
+            --text-subtle: #64748b;
+            --shadow-subtle: 0 2px 10px rgba(0, 0, 0, 0.05);
+            --shadow-card: 0 5px 22px rgba(25, 50, 80, 0.08);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--bg-base);
+            background-image:
+                radial-gradient(at 0% 0%, rgba(6, 182, 212, 0.10) 0px, transparent 45%),
+                radial-gradient(at 100% 100%, rgba(59, 130, 246, 0.08) 0px, transparent 45%);
+            color: var(--text-main);
+            min-height: 100vh;
+            line-height: 1.5;
+            transition: background 0.25s ease, color 0.25s ease;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* APP WRAPPER: SIDEBAR + MAIN CONTENT */
+        .app-wrapper {
+            display: flex;
+            flex: 1;
+            min-height: 100vh;
+            position: relative;
+        }
+
+        /* PERSISTENT LEFT SIDEBAR */
+        .sidebar {
+            width: var(--sidebar-width);
+            background: var(--sidebar-bg);
+            border-right: 1px solid var(--sidebar-border);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            position: sticky;
+            top: 0;
+            height: 100vh;
+            z-index: 90;
+            overflow-y: auto;
+            transition: all 0.25s ease;
+            box-shadow: 2px 0 16px rgba(0, 0, 0, 0.12);
+        }
+
+        .sidebar-top {
+            padding: 24px 20px 16px;
+        }
+
+        .brand-container {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            text-decoration: none;
+            margin-bottom: 24px;
+        }
+
+        .brand-icon {
+            width: 42px;
+            height: 42px;
+            min-width: 42px;
+            background: linear-gradient(135deg, var(--primary-cyan), var(--primary-blue));
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            color: white;
+            box-shadow: 0 0 16px rgba(6, 182, 212, 0.4);
+        }
+
+        .brand-text h1 {
+            font-family: 'Outfit', sans-serif;
+            font-size: 20px;
+            font-weight: 800;
+            letter-spacing: -0.5px;
+            background: linear-gradient(90deg, #ffffff, #93c5fd);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            line-height: 1.2;
+        }
+
+        html[data-theme="light"] .brand-text h1,
+        body.light-theme .brand-text h1 {
+            background: linear-gradient(90deg, #0f172a, #2563eb);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .brand-text p {
+            font-size: 11px;
+            color: var(--text-muted);
+            font-weight: 500;
+        }
+
+        /* SIDEBAR NAVIGATION */
+        .sidebar-nav {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .nav-section-title {
+            font-size: 10.5px;
+            text-transform: uppercase;
+            font-weight: 700;
+            letter-spacing: 0.8px;
+            color: var(--text-subtle);
+            margin: 14px 4px 6px;
+            padding-left: 8px;
+        }
+
+        .sidebar-nav-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 11px 14px;
+            border-radius: 10px;
+            color: var(--text-muted);
+            text-decoration: none;
+            font-size: 13.5px;
+            font-weight: 600;
+            transition: all 0.2s ease;
+            border: 1px solid transparent;
+            cursor: pointer;
+            background: transparent;
+            width: 100%;
+            text-align: left;
+        }
+
+        .sidebar-nav-item-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .sidebar-nav-item-left i {
+            font-size: 16px;
+            width: 18px;
+            text-align: center;
+        }
+
+        .sidebar-nav-item:hover {
+            color: var(--text-main);
+            background: var(--input-bg);
+            border-color: var(--card-border);
+        }
+
+        .sidebar-nav-item.active {
+            color: #ffffff;
+            background: linear-gradient(135deg, rgba(6, 182, 212, 0.25), rgba(59, 130, 246, 0.25));
+            border-color: rgba(6, 182, 212, 0.5);
+            box-shadow: 0 4px 14px rgba(6, 182, 212, 0.15);
+        }
+
+        html[data-theme="light"] .sidebar-nav-item.active,
+        body.light-theme .sidebar-nav-item.active {
+            color: var(--primary-cyan);
+            background: #e0f2fe;
+            border-color: #bae6fd;
+            box-shadow: none;
+        }
+
+        .sidebar-nav-item.active i {
+            color: var(--primary-cyan);
+        }
+
+        .sidebar-badge {
+            background: var(--primary-cyan);
+            color: #000000;
+            font-size: 11px;
+            font-weight: 700;
+            padding: 2px 7px;
+            border-radius: 20px;
+            line-height: 1;
+        }
+
+        html[data-theme="light"] .sidebar-badge,
+        body.light-theme .sidebar-badge {
+            background: var(--primary-blue);
+            color: #ffffff;
+        }
+
+        /* SIDEBAR PATIENT MINI-PROFILE */
+        .sidebar-patient-box {
+            margin-top: 18px;
+            background: var(--input-bg);
+            border: 1px solid var(--sidebar-border);
+            border-radius: 12px;
+            padding: 12px 14px;
+        }
+
+        .sidebar-patient-title {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 10.5px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.6px;
+            color: var(--text-subtle);
+            margin-bottom: 6px;
+        }
+
+        .sidebar-patient-name {
+            font-weight: 700;
+            font-size: 13.5px;
+            color: var(--text-main);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .sidebar-patient-id {
+            font-size: 11.5px;
+            font-family: 'JetBrains Mono', monospace;
+            color: var(--primary-cyan);
+            margin-top: 2px;
+        }
+
+        .sidebar-patient-symptom-tag {
+            display: inline-block;
+            margin-top: 6px;
+            font-size: 10.5px;
+            background: rgba(245, 158, 11, 0.15);
+            color: var(--accent-amber);
+            border: 1px solid rgba(245, 158, 11, 0.3);
+            border-radius: 6px;
+            padding: 2px 6px;
+            font-weight: 600;
+            max-width: 100%;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        /* SIDEBAR FOOTER */
+        .sidebar-footer {
+            padding: 16px 20px;
+            border-top: 1px solid var(--sidebar-border);
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .system-status-indicator {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            font-size: 11.5px;
+            color: var(--accent-emerald);
+            font-weight: 600;
+        }
+
+        .pulse-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--accent-emerald);
+            box-shadow: 0 0 8px var(--accent-emerald);
+            animation: pulse-ring 2s infinite;
+        }
+
+        @keyframes pulse-ring {
+            0% {
+                transform: scale(0.9);
+                opacity: 0.8;
+            }
+
+            50% {
+                transform: scale(1.3);
+                opacity: 1;
+            }
+
+            100% {
+                transform: scale(0.9);
+                opacity: 0.8;
+            }
+        }
+
+        .sidebar-btn-theme {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            width: 100%;
+            padding: 9px 14px;
+            background: var(--input-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 10px;
+            color: var(--text-main);
+            font-size: 12.5px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .sidebar-btn-theme:hover {
+            border-color: var(--primary-cyan);
+            color: var(--primary-cyan);
+        }
+
+        /* MAIN CONTENT AREA */
+        .main-content {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* MAIN TOPBAR */
+        .main-topbar {
+            background: var(--glass-bg);
+            backdrop-filter: blur(12px);
+            border-bottom: 1px solid var(--card-border);
+            padding: 14px 28px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: sticky;
+            top: 0;
+            z-index: 80;
+            gap: 16px;
+        }
+
+        .topbar-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .mobile-sidebar-toggle {
+            display: none;
+            background: var(--input-bg);
+            border: 1px solid var(--card-border);
+            color: var(--text-main);
+            padding: 8px 12px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+
+        .topbar-title {
+            font-family: 'Outfit', sans-serif;
+            font-size: 18px;
+            font-weight: 700;
+            color: var(--text-main);
+        }
+
+        .topbar-subtitle {
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+
+        .topbar-actions {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .topbar-btn {
+            background: var(--input-bg);
+            border: 1px solid var(--card-border);
+            color: var(--text-main);
+            padding: 7px 14px;
+            border-radius: 20px;
+            font-size: 12.5px;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            text-decoration: none;
+            transition: all 0.2s ease;
+        }
+
+        .topbar-btn:hover {
+            border-color: var(--primary-cyan);
+            color: var(--primary-cyan);
+        }
+
+        .topbar-user {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 12px;
+            background: var(--input-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 20px;
+            font-size: 12.5px;
+            color: var(--text-main);
+            font-weight: 600;
+        }
+
+        .user-avatar-circle {
+            width: 24px;
+            height: 24px;
+            background: linear-gradient(135deg, var(--primary-cyan), var(--primary-blue));
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 11px;
+            color: white;
+            font-weight: 700;
+        }
+
+        /* DASHBOARD CONTENT BODY */
+        .dashboard-body {
+            padding: 24px 28px;
+            flex: 1;
+        }
+
+        /* PATIENT CONTEXT BANNER */
+        .patient-context-card {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 16px;
+            padding: 18px 22px;
+            margin-bottom: 24px;
+            box-shadow: var(--shadow-subtle);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 16px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .patient-context-card::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: 4px;
+            background: linear-gradient(180deg, var(--primary-cyan), var(--primary-blue));
+        }
+
+        .patient-primary-details {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+
+        .patient-avatar-box {
+            width: 48px;
+            height: 48px;
+            background: rgba(6, 182, 212, 0.15);
+            border: 1px solid rgba(6, 182, 212, 0.3);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            color: var(--primary-cyan);
+        }
+
+        .patient-meta-name {
+            font-family: 'Outfit', sans-serif;
+            font-size: 18px;
+            font-weight: 700;
+            color: var(--text-main);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .patient-meta-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 11.5px;
+            background: var(--input-bg);
+            border: 1px solid var(--card-border);
+            padding: 3px 9px;
+            border-radius: 6px;
+            color: var(--text-muted);
+            font-weight: 500;
+        }
+
+        .patient-meta-row {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            font-size: 12.5px;
+            color: var(--text-muted);
+            margin-top: 4px;
+            flex-wrap: wrap;
+        }
+
+        .patient-meta-row strong {
+            color: var(--text-main);
+        }
+
+        .patient-clinical-context {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .symptom-display-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: rgba(245, 158, 11, 0.12);
+            border: 1px solid rgba(245, 158, 11, 0.35);
+            color: var(--accent-amber);
+            font-size: 12.5px;
+            padding: 6px 12px;
+            border-radius: 8px;
+            font-weight: 600;
+        }
+
+        .btn-change-patient {
+            background: transparent;
+            border: 1px solid var(--card-border);
+            color: var(--text-muted);
+            padding: 6px 12px;
+            border-radius: 8px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.2s ease;
+        }
+
+        .btn-change-patient:hover {
+            color: var(--primary-cyan);
+            border-color: var(--primary-cyan);
+        }
+
+        /* 2-COLUMN DIAGNOSTIC GRID */
+        .workspace-grid {
+            display: grid;
+            grid-template-columns: 380px 1fr;
+            gap: 24px;
+            align-items: start;
+        }
+
+        @media (max-width: 1180px) {
+            .workspace-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* CARDS */
+        .card {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 18px;
+            padding: 22px;
+            box-shadow: var(--shadow-card);
+            margin-bottom: 24px;
+        }
+
+        .card:last-child {
+            margin-bottom: 0;
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid var(--card-border);
+        }
+
+        .card-title {
+            font-family: 'Outfit', sans-serif;
+            font-size: 16.5px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            color: var(--text-main);
+        }
+
+        /* UPLOAD & CONTROLS */
+        .upload-dropzone {
+            border: 2px dashed var(--card-border);
+            border-radius: 14px;
+            padding: 36px 16px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.25s ease;
+            background: var(--input-bg);
+            position: relative;
+        }
+
+        .upload-dropzone:hover {
+            border-color: var(--primary-cyan);
+            background: rgba(6, 182, 212, 0.05);
+        }
+
+        .upload-dropzone input[type="file"] {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            opacity: 0;
+            cursor: pointer;
+        }
+
+        .upload-icon {
+            font-size: 38px;
+            color: var(--primary-cyan);
+            margin-bottom: 10px;
+        }
+
+        .preview-box {
+            margin-top: 14px;
+            display: none;
+            background: #000000;
+            border-radius: 12px;
+            overflow: hidden;
+            max-height: 220px;
+            text-align: center;
+            border: 1px solid var(--card-border);
+        }
+
+        .preview-box img {
+            max-height: 220px;
+            max-width: 100%;
+            object-fit: contain;
+        }
+
+        .file-selected-pill {
+            margin-top: 8px;
+            font-size: 12px;
+            color: var(--primary-cyan);
+            background: rgba(6, 182, 212, 0.1);
+            border: 1px solid rgba(6, 182, 212, 0.25);
+            border-radius: 6px;
+            padding: 4px 10px;
+            font-weight: 500;
+            display: none;
+        }
+
+        /* INTAKE FORM CONTROLS */
+        .form-row {
+            margin-top: 18px;
+        }
+
+        .form-row-label {
+            font-size: 12.5px;
+            font-weight: 600;
+            margin-bottom: 6px;
+            display: flex;
+            justify-content: space-between;
+            color: var(--text-muted);
+        }
+
+        .slider-range {
+            width: 100%;
+            height: 6px;
+            border-radius: 3px;
+            background: #334155;
+            outline: none;
+            accent-color: var(--primary-cyan);
+            cursor: pointer;
+        }
+
+        .toggle-options-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-top: 16px;
+        }
+
+        .custom-toggle-card {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: var(--input-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 10px;
+            padding: 9px 12px;
+            cursor: pointer;
+        }
+
+        .custom-toggle-label {
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--text-main);
+        }
+
+        .toggle-switch {
+            position: relative;
+            display: inline-block;
+            width: 38px;
+            height: 20px;
+        }
+
+        .toggle-switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .toggle-slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #475569;
+            transition: .25s;
+            border-radius: 20px;
+        }
+
+        .toggle-slider:before {
+            position: absolute;
+            content: "";
+            height: 14px;
+            width: 14px;
+            left: 3px;
+            bottom: 3px;
+            background-color: white;
+            transition: .25s;
+            border-radius: 50%;
+        }
+
+        input:checked+.toggle-slider {
+            background-color: var(--primary-cyan);
+        }
+
+        input:checked+.toggle-slider:before {
+            transform: translateX(18px);
+        }
+
+        .btn-analyze-submit {
+            width: 100%;
+            margin-top: 20px;
+            padding: 14px;
+            background: linear-gradient(135deg, var(--primary-cyan), var(--primary-blue));
+            border: none;
+            border-radius: 12px;
+            color: white;
+            font-family: 'Outfit', sans-serif;
+            font-size: 15px;
+            font-weight: 700;
+            cursor: pointer;
+            box-shadow: 0 4px 18px rgba(6, 182, 212, 0.35);
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+
+        .btn-analyze-submit:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 22px rgba(6, 182, 212, 0.5);
+        }
+
+        /* DIAGNOSTIC RESULTS DISPLAY */
+        .result-banner {
+            padding: 20px 24px;
+            border-radius: 16px;
+            display: flex;
+            align-items: flex-start;
+            gap: 16px;
+            margin-bottom: 22px;
+        }
+
+        .result-positive {
+            background: rgba(244, 63, 94, 0.12);
+            border: 1px solid rgba(244, 63, 94, 0.4);
+            color: #fecdd3;
+        }
+
+        html[data-theme="light"] .result-positive,
+        body.light-theme .result-positive {
+            background: #ffe4e6;
+            color: #be123c;
+            border-color: #fda4af;
+        }
+
+        .result-negative {
+            background: rgba(16, 185, 129, 0.12);
+            border: 1px solid rgba(16, 185, 129, 0.4);
+            color: #a7f3d0;
+        }
+
+        html[data-theme="light"] .result-negative,
+        body.light-theme .result-negative {
+            background: #dcfce7;
+            color: #15803d;
+            border-color: #86efac;
+        }
+
+        .result-invalid {
+            background: rgba(239, 68, 68, 0.15);
+            border: 1px solid rgba(239, 68, 68, 0.5);
+            color: #fca5a5;
+        }
+
+        html[data-theme="light"] .result-invalid,
+        body.light-theme .result-invalid {
+            background: #fee2e2;
+            color: #991b1b;
+            border-color: #fca5a5;
+        }
+
+        .result-banner-title {
+            font-family: 'Outfit', sans-serif;
+            font-size: 19px;
+            font-weight: 700;
+            line-height: 1.3;
+        }
+
+        .result-banner-meta {
+            font-size: 13px;
+            font-weight: 400;
+            margin-top: 6px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: center;
+        }
+
+        /* LATERALITY & SUBTYPE BADGES */
+        .badge-laterality {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 10px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: 0.3px;
+        }
+
+        .badge-bilateral {
+            background: rgba(244, 63, 94, 0.2);
+            color: #fda4af;
+            border: 1px solid rgba(244, 63, 94, 0.45);
+        }
+
+        html[data-theme="light"] .badge-bilateral,
+        body.light-theme .badge-bilateral {
+            background: #ffe4e6;
+            color: #be123c;
+            border-color: #fda4af;
+        }
+
+        .badge-unilateral {
+            background: rgba(245, 158, 11, 0.2);
+            color: #fde68a;
+            border: 1px solid rgba(245, 158, 11, 0.45);
+        }
+
+        html[data-theme="light"] .badge-unilateral,
+        body.light-theme .badge-unilateral {
+            background: #fef3c7;
+            color: #b45309;
+            border-color: #fde68a;
+        }
+
+        .badge-subtype {
+            background: rgba(59, 130, 246, 0.15);
+            color: #93c5fd;
+            border: 1px solid rgba(59, 130, 246, 0.35);
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 10px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        html[data-theme="light"] .badge-subtype,
+        body.light-theme .badge-subtype {
+            background: #eff6ff;
+            color: #1d4ed8;
+            border-color: #bfdbfe;
+        }
+
+        /* METRICS BAR */
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 14px;
+            margin-bottom: 22px;
+        }
+
+        @media (max-width: 820px) {
+            .metrics-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
+        .metric-card {
+            background: var(--input-bg);
+            border: 1px solid var(--card-border);
+            padding: 14px 16px;
+            border-radius: 14px;
+            text-align: center;
+        }
+
+        .metric-value {
+            font-family: 'Outfit', sans-serif;
+            font-size: 22px;
+            font-weight: 800;
+            line-height: 1.2;
+        }
+
+        .metric-val-danger {
+            color: var(--accent-rose);
+        }
+
+        .metric-val-normal {
+            color: var(--primary-cyan);
+        }
+
+        .metric-val-warning {
+            color: var(--accent-amber);
+        }
+
+        .metric-val-success {
+            color: var(--accent-emerald);
+        }
+
+        .metric-label {
+            font-size: 11.5px;
+            color: var(--text-muted);
+            margin-top: 4px;
+            font-weight: 600;
+        }
+
+        /* IMAGE VIEWER & TABS */
+        .viewer-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 14px;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .tabs-nav {
+            display: flex;
+            background: var(--input-bg);
+            padding: 4px;
+            border-radius: 12px;
+            gap: 4px;
+            border: 1px solid var(--card-border);
+        }
+
+        .tab-btn {
+            background: transparent;
+            border: none;
+            color: var(--text-muted);
+            padding: 7px 14px;
+            border-radius: 8px;
+            font-size: 12.5px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .tab-btn:hover {
+            color: var(--text-main);
+        }
+
+        .tab-btn.active {
+            background: var(--primary-cyan);
+            color: #ffffff;
+            box-shadow: 0 2px 10px rgba(6, 182, 212, 0.35);
+        }
+
+        .image-viewer-container {
+            background: #000000;
+            border-radius: 16px;
+            overflow: hidden;
+            border: 1px solid var(--card-border);
+            min-height: 480px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        .viewer-img {
+            max-width: 100%;
+            max-height: 560px;
+            object-fit: contain;
+            display: none;
+        }
+
+        .viewer-img.active {
+            display: block;
+        }
+
+        /* CLINICAL DETECTIONS TABLE */
+        .table-container {
+            margin-top: 20px;
+            overflow-x: auto;
+        }
+
+        .clinical-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+        }
+
+        .clinical-table th {
+            background: var(--input-bg);
+            color: var(--text-muted);
+            font-weight: 600;
+            text-align: left;
+            padding: 11px 14px;
+            border-bottom: 1px solid var(--card-border);
+        }
+
+        .clinical-table td {
+            padding: 11px 14px;
+            border-bottom: 1px solid var(--card-border);
+            color: var(--text-main);
+        }
+
+        .table-badge {
+            display: inline-block;
+            padding: 3px 8px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        /* AI CLINICAL DECISION SUPPORT (CDSS) CONSOLE FOR DOCTORS */
+        .cdss-card {
+            background: var(--card-bg);
+            border-radius: 18px;
+            padding: 24px;
+            margin-top: 24px;
+            border: 1px solid var(--card-border);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .cdss-positive {
+            border-left: 4px solid var(--accent-rose);
+            background: linear-gradient(180deg, rgba(244, 63, 94, 0.04), transparent);
+        }
+
+        .cdss-negative {
+            border-left: 4px solid var(--accent-emerald);
+            background: linear-gradient(180deg, rgba(16, 185, 129, 0.04), transparent);
+        }
+
+        .cdss-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 18px;
+            padding-bottom: 14px;
+            border-bottom: 1px solid var(--card-border);
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .cdss-header-title {
+            font-family: 'Outfit', sans-serif;
+            font-size: 17px;
+            font-weight: 700;
+            color: var(--text-main);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .cdss-physician-badge {
+            font-size: 11px;
+            background: rgba(6, 182, 212, 0.15);
+            color: var(--primary-cyan);
+            border: 1px solid rgba(6, 182, 212, 0.3);
+            border-radius: 20px;
+            padding: 4px 10px;
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .cdss-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 16px;
+            margin-bottom: 18px;
+        }
+
+        @media (max-width: 900px) {
+            .cdss-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .cdss-section-box {
+            background: var(--input-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 12px;
+            padding: 14px 16px;
+        }
+
+        .cdss-section-title {
+            font-size: 12px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.6px;
+            color: var(--primary-cyan);
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 7px;
+        }
+
+        .cdss-section-title.amber {
+            color: var(--accent-amber);
+        }
+
+        .cdss-section-title.rose {
+            color: var(--accent-rose);
+        }
+
+        .cdss-section-title.purple {
+            color: var(--accent-purple);
+        }
+
+        .cdss-text {
+            font-size: 12.5px;
+            color: var(--text-muted);
+            line-height: 1.6;
+        }
+
+        .cdss-text strong {
+            color: var(--text-main);
+        }
+
+        .cdss-list {
+            font-size: 12px;
+            color: var(--text-muted);
+            padding-left: 18px;
+            line-height: 1.6;
+            margin-top: 6px;
+        }
+
+        .cdss-list li strong {
+            color: var(--text-main);
+        }
+
+        .cdss-guidelines-box {
+            background: rgba(59, 130, 246, 0.08);
+            border: 1px solid rgba(59, 130, 246, 0.25);
+            border-radius: 12px;
+            padding: 14px 16px;
+            margin-bottom: 16px;
+        }
+
+        .cdss-alert-box {
+            background: rgba(239, 68, 68, 0.09);
+            border: 1px solid rgba(239, 68, 68, 0.3);
+            border-radius: 12px;
+            padding: 14px 16px;
+        }
+
+        /* PLAIN-ENGLISH TOGGLE & GLOSSARY STYLING */
+        .cdss-mode-toggle {
+            display: inline-flex;
+            background: var(--input-bg);
+            padding: 3px;
+            border-radius: 10px;
+            border: 1px solid var(--card-border);
+            gap: 4px;
+        }
+
+        .cdss-mode-btn {
+            background: transparent;
+            border: none;
+            color: var(--text-muted);
+            padding: 6px 13px;
+            border-radius: 8px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .cdss-mode-btn:hover {
+            color: var(--text-main);
+        }
+
+        .cdss-mode-btn.active {
+            background: var(--primary-cyan);
+            color: #000000;
+            font-weight: 700;
+            box-shadow: 0 2px 8px rgba(6, 182, 212, 0.35);
+        }
+
+        .cdss-simple-card {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 14px;
+            padding: 18px 20px;
+            margin-bottom: 16px;
+        }
+
+        .cdss-simple-card-title {
+            font-family: 'Outfit', sans-serif;
+            font-size: 14.5px;
+            font-weight: 700;
+            color: var(--text-main);
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            margin-bottom: 10px;
+        }
+
+        .cdss-simple-card-title i {
+            color: var(--primary-cyan);
+        }
+
+        .cdss-simple-card-title.rose i {
+            color: var(--accent-rose);
+        }
+
+        .cdss-simple-card-title.amber i {
+            color: var(--accent-amber);
+        }
+
+        .cdss-simple-card-title.emerald i {
+            color: var(--accent-emerald);
+        }
+
+        .cdss-simple-card-title.purple i {
+            color: var(--accent-purple);
+        }
+
+        .terms-glossary-card {
+            background: var(--input-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 14px;
+            padding: 18px 20px;
+            margin-top: 20px;
+        }
+
+        .terms-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+            margin-top: 14px;
+        }
+
+        @media (max-width: 860px) {
+            .terms-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .term-item {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 10px;
+            padding: 12px 14px;
+            transition: transform 0.15s ease, border-color 0.15s ease;
+        }
+
+        .term-item:hover {
+            border-color: var(--primary-cyan);
+            transform: translateY(-1px);
+        }
+
+        .term-badge {
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--primary-cyan);
+            background: rgba(6, 182, 212, 0.12);
+            padding: 3px 8px;
+            border-radius: 6px;
+            display: inline-block;
+            margin-bottom: 6px;
+            font-family: 'Outfit', sans-serif;
+            letter-spacing: 0.3px;
+        }
+
+        .term-desc {
+            font-size: 12.5px;
+            color: var(--text-muted);
+            line-height: 1.5;
+        }
+
+        .term-desc strong {
+            color: var(--text-main);
+        }
+
+        .simple-pill-list {
+            list-style: none;
+            padding: 0;
+            margin: 8px 0 0;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .simple-pill-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            font-size: 13px;
+            color: var(--text-muted);
+            line-height: 1.5;
+        }
+
+        .simple-pill-item i {
+            margin-top: 3px;
+            flex-shrink: 0;
+        }
+
+        .simple-pill-item strong {
+            color: var(--text-main);
+        }
+
+        /* ACTION BAR */
+        .action-bar {
+            display: flex;
+            gap: 10px;
+            margin-top: 22px;
+            flex-wrap: wrap;
+        }
+
+        .btn-action {
+            background: var(--input-bg);
+            border: 1px solid var(--card-border);
+            color: var(--text-main);
+            padding: 10px 18px;
+            border-radius: 10px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.2s ease;
+            text-decoration: none;
+        }
+
+        .btn-action:hover {
+            border-color: var(--primary-cyan);
+            color: var(--primary-cyan);
+            background: rgba(6, 182, 212, 0.08);
+        }
+
+        .btn-action-primary {
+            background: var(--primary-cyan);
+            color: #000000;
+            border-color: var(--primary-cyan);
+        }
+
+        .btn-action-primary:hover {
+            background: var(--primary-hover);
+            color: #ffffff;
+            border-color: var(--primary-hover);
+        }
+
+        /* FOOTER */
+        footer {
+            margin-top: 40px;
+            padding: 20px 28px;
+            border-top: 1px solid var(--card-border);
+            text-align: center;
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+
+        /* PRINT STYLES - PRESERVES PRINT DIAGNOSTIC REPORT */
+        .print-only-header {
+            display: none;
+        }
+
+        @media print {
+            body {
+                background: #ffffff !important;
+                color: #000000 !important;
+                padding: 0 !important;
+            }
+
+            .sidebar,
+            .main-topbar,
+            .upload-panel-col,
+            .tabs-nav,
+            .action-bar,
+            footer,
+            .mobile-sidebar-toggle,
+            .btn-change-patient {
+                display: none !important;
+            }
+
+            .app-wrapper {
+                display: block !important;
+            }
+
+            .main-content {
+                display: block !important;
+                width: 100% !important;
+            }
+
+            .dashboard-body {
+                padding: 0 !important;
+            }
+
+            .workspace-grid {
+                display: block !important;
+            }
+
+            .card {
+                background: #ffffff !important;
+                border: 1px solid #000000 !important;
+                box-shadow: none !important;
+                color: #000000 !important;
+                padding: 16px !important;
+                margin-bottom: 16px !important;
+                page-break-inside: avoid;
+            }
+
+            .patient-context-card {
+                background: #ffffff !important;
+                border: 2px solid #000000 !important;
+                color: #000000 !important;
+            }
+
+            .patient-meta-name,
+            .result-banner-title,
+            .card-title,
+            .cdss-header-title {
+                color: #000000 !important;
+            }
+
+            .result-banner {
+                background: #f8fafc !important;
+                border: 2px solid #000000 !important;
+                color: #000000 !important;
+            }
+
+            .metric-card {
+                background: #ffffff !important;
+                border: 1px solid #000000 !important;
+                color: #000000 !important;
+            }
+
+            .metric-value {
+                color: #000000 !important;
+            }
+
+            .image-viewer-container {
+                background: #ffffff !important;
+                border: 1px solid #000000 !important;
+                min-height: auto !important;
+            }
+
+            .viewer-img.active {
+                max-height: 450px !important;
+                filter: none !important;
+            }
+
+            .clinical-table th,
+            .clinical-table td {
+                color: #000000 !important;
+                border-color: #666666 !important;
+            }
+
+            .cdss-card,
+            .cdss-section-box,
+            .cdss-guidelines-box,
+            .cdss-alert-box {
+                border: 1px solid #000000 !important;
+                background: #ffffff !important;
+                color: #000000 !important;
+            }
+
+            .cdss-section-title,
+            .cdss-text,
+            .cdss-list {
+                color: #000000 !important;
+            }
+
+            .print-only-header {
+                display: block !important;
+                border-bottom: 2px solid #000000;
+                padding-bottom: 14px;
+                margin-bottom: 16px;
+            }
+
+            .print-only-header h2 {
+                font-size: 20px;
+                margin: 0;
+            }
+
+            .print-signature-box {
+                display: block !important;
+                margin-top: 40px;
+                display: flex !important;
+                justify-content: space-between;
+                page-break-inside: avoid;
+            }
+        }
+
+        .print-signature-box {
+            display: none;
+        }
+
+        /* RESPONSIVE COLLAPSIBLE SIDEBAR */
+        @media (max-width: 960px) {
+            .sidebar {
+                position: fixed;
+                left: -280px;
+                width: 270px;
+            }
+
+            .sidebar.mobile-open {
+                left: 0;
+            }
+
+            .mobile-sidebar-toggle {
+                display: block;
+            }
+
+            .dashboard-body {
+                padding: 16px 14px;
+            }
+
+            .main-topbar {
+                padding: 12px 16px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- MAIN APPLICATION WRAPPER -->
+    <div class="app-wrapper">
+
+        <!-- PERSISTENT LEFT SIDEBAR -->
+        <aside class="sidebar" id="sidebar">
+            <div class="sidebar-top">
+                <!-- Branding -->
+                <a href="{{ url_for('diagnostic_center') }}" class="brand-container">
+                    <div class="brand-icon">
+                        <i class="fa-solid fa-lungs"></i>
+                    </div>
+                    <div class="brand-text">
+                        <h1>PneuScan AI</h1>
+                        <p>Chest Radiography Suite</p>
+                    </div>
+                </a>
+
+                <!-- Navigation Section -->
+                <nav class="sidebar-nav">
+                    <div class="nav-section-title">Clinical Workspace</div>
+
+                    <a href="{{ url_for('diagnostic_center') }}" class="sidebar-nav-item active"
+                        title="Diagnostic Center (Current Workspace)">
+                        <div class="sidebar-nav-item-left">
+                            <i class="fa-solid fa-microscope"></i>
+                            <span>Diagnostic Center</span>
+                        </div>
+                    </a>
+
+                    <a href="{{ url_for('history') }}" class="sidebar-nav-item" title="Patient Diagnostic History">
+                        <div class="sidebar-nav-item-left">
+                            <i class="fa-solid fa-clock-rotate-left"></i>
+                            <span>Patient History</span>
+                        </div>
+                        <span class="sidebar-badge">{{ history_count }}</span>
+                    </a>
+
+                    <div class="nav-section-title">Patient Session</div>
+
+                    <a href="{{ url_for('new_patient') }}" class="sidebar-nav-item"
+                        title="Register New Patient / Clear Active Session">
+                        <div class="sidebar-nav-item-left">
+                            <i class="fa-solid fa-user-plus"></i>
+                            <span>New Patient</span>
+                        </div>
+                    </a>
+                </nav>
+
+                <!-- Active Patient Mini-Card in Sidebar -->
+                {% if patient_info and patient_info.get('name') %}
+                <div class="sidebar-patient-box">
+                    <div class="sidebar-patient-title">
+                        <span>Current Patient</span>
+                        <i class="fa-solid fa-id-card-clip"></i>
+                    </div>
+                    <div class="sidebar-patient-name" title="{{ patient_info.get('name') }}">{{
+                        patient_info.get('name') }}</div>
+                    <div class="sidebar-patient-id">{{ patient_info.get('id') }} &bull; {{ patient_info.get('age') }}y
+                        ({{ patient_info.get('gender') }})</div>
+                    {% if patient_info.get('symptoms') %}
+                    <div class="sidebar-patient-symptom-tag" title="Selected symptom">
+                        <i class="fa-solid fa-notes-medical"></i> {{ patient_info.get('symptoms') }}
+                    </div>
+                    {% endif %}
+                </div>
+                {% endif %}
+            </div>
+
+            <!-- Sidebar Footer -->
+            <div class="sidebar-footer">
+                <div class="system-status-indicator">
+                    <div class="pulse-dot"></div>
+                    <span>YOLO11n Engine Active</span>
+                </div>
+
+                <button type="button" class="sidebar-btn-theme" id="sidebarThemeBtn" onclick="toggleTheme()"
+                    aria-label="Toggle dark/light theme">
+                    <i id="sidebarThemeIcon" class="fa-solid fa-moon"></i>
+                    <span id="sidebarThemeLabel">Dark Mode</span>
+                </button>
+            </div>
+        </aside>
+
+        <!-- MAIN DASHBOARD CONTENT -->
+        <main class="main-content">
+
+            <!-- MAIN TOPBAR -->
+            <header class="main-topbar">
+                <div class="topbar-left">
+                    <button type="button" class="mobile-sidebar-toggle" onclick="toggleMobileSidebar()"
+                        aria-label="Toggle navigation menu">
+                        <i class="fa-solid fa-bars"></i>
+                    </button>
+                    <div>
+                        <div class="topbar-title">Diagnostic Center</div>
+                        <div class="topbar-subtitle">Neural Chest Radiography & Decision Support for Physicians</div>
+                    </div>
+                </div>
+
+                <div class="topbar-actions">
+                    <a href="{{ url_for('history') }}" class="topbar-btn">
+                        <i class="fa-solid fa-clock-rotate-left"></i> History Records ({{ history_count }})
+                    </a>
+
+                    <div class="topbar-user">
+                        <div class="user-avatar-circle">Dr</div>
+                        <span>{{ user }}</span>
+                    </div>
+                </div>
+            </header>
+
+            <div class="dashboard-body">
+
+                <!-- PRINT-ONLY CLINICAL HEADER -->
+                <div class="print-only-header">
+                    <h2>PneuScan AI &bull; Chest Radiography Diagnostic Report</h2>
+                    <p style="font-size: 12px; color: #555; margin-top: 2px;">
+                        Clinical Decision Support Console &bull; Department of Thoracic Radiography
+                    </p>
+                </div>
+
+                <!-- PATIENT CONTEXT BANNER -->
+                <div class="patient-context-card">
+                    <div class="patient-primary-details">
+                        <div class="patient-avatar-box">
+                            <i class="fa-solid fa-user-doctor"></i>
+                        </div>
+                        <div>
+                            <div class="patient-meta-name">
+                                <span>{{ patient_info.get('name') or 'Anonymous Patient' }}</span>
+                                <span class="patient-meta-pill">
+                                    <i class="fa-solid fa-hashtag"></i> MRN: {{ patient_info.get('id') or 'N/A' }}
+                                </span>
+                            </div>
+                            <div class="patient-meta-row">
+                                <span>Age: <strong>{{ patient_info.get('age') or 'N/A' }}</strong> yrs</span>
+                                <span>&bull;</span>
+                                <span>Gender: <strong>{{ patient_info.get('gender') or 'N/A' }}</strong></span>
+                                <span>&bull;</span>
+                                <span>Attending Clinician: <strong>{{ user }}</strong></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="patient-clinical-context">
+                        <div>
+                            <div
+                                style="font-size: 11px; text-transform: uppercase; font-weight: 700; color: var(--text-subtle); margin-bottom: 4px;">
+                                Patient-Reported Symptoms
+                            </div>
+                            <div class="symptom-display-badge">
+                                <i class="fa-solid fa-heart-pulse"></i>
+                                <span>{{ patient_info.get('symptoms') or 'No symptoms reported' }}</span>
+                            </div>
+                        </div>
+
+                        {% if patient_info.get('notes') %}
+                        <div style="max-width: 280px;">
+                            <div
+                                style="font-size: 11px; text-transform: uppercase; font-weight: 700; color: var(--text-subtle); margin-bottom: 4px;">
+                                Clinical Notes
+                            </div>
+                            <div style="font-size: 12px; color: var(--text-muted); font-style: italic;">
+                                "{{ patient_info.get('notes') }}"
+                            </div>
+                        </div>
+                        {% endif %}
+
+                        <a href="{{ url_for('new_patient') }}" class="btn-change-patient"
+                            title="Start new patient session">
+                            <i class="fa-solid fa-arrow-right-arrow-left"></i> Change Patient
+                        </a>
+                    </div>
+                </div>
+
+                <!-- TWO-COLUMN WORKSPACE: LEFT INTAKE + RIGHT OUTPUT -->
+                <div class="workspace-grid">
+
+                    <!-- LEFT INTAKE & CONTROLS COLUMN -->
+                    <div class="upload-panel-col">
+                        <div class="card">
+                            <div class="card-header">
+                                <div class="card-title">
+                                    <i class="fa-solid fa-sliders" style="color: var(--primary-cyan);"></i>
+                                    Radiograph Intake & Controls
+                                </div>
+                            </div>
+
+                            <form id="analyzeForm" action="{{ url_for('analyze') }}" method="POST"
+                                enctype="multipart/form-data">
+                                <input type="hidden" name="sample_name" value="">
+                                <input type="hidden" name="model_choice" value="ensemble">
+
+                                <!-- Preserved Patient Identification Fields -->
+                                <input type="hidden" name="patient_name"
+                                    value="{{ patient_info.get('name', '') if patient_info else '' }}">
+                                <input type="hidden" name="patient_id"
+                                    value="{{ patient_info.get('id', '') if patient_info else '' }}">
+                                <input type="hidden" name="patient_age"
+                                    value="{{ patient_info.get('age', '') if patient_info else '' }}">
+                                <input type="hidden" name="patient_gender"
+                                    value="{{ patient_info.get('gender', '') if patient_info else '' }}">
+                                <input type="hidden" name="clinical_notes"
+                                    value="{{ patient_info.get('notes', '') if patient_info else '' }}">
+
+                                <!-- DROPZONE -->
+                                <div class="upload-dropzone" id="dropzone">
+                                    <i class="fa-solid fa-cloud-arrow-up upload-icon"></i>
+                                    <div style="font-weight: 700; font-size: 14px; color: var(--text-main);">Upload
+                                        Chest Radiograph</div>
+                                    <div style="font-size: 11.5px; color: var(--text-muted); margin-top: 4px;">
+                                        Frontal AP / PA View (JPG, PNG, DICOM .dcm)<br>
+                                        <span style="font-size: 10.5px; color: var(--accent-amber);">*Non-chest scans
+                                            anatomically rejected</span>
+                                    </div>
+                                    <input type="file" id="xrayFile" name="xray" accept=".jpg,.jpeg,.png,.dcm">
+                                </div>
+
+                                <div class="preview-box" id="previewBox">
+                                    <img id="previewImage" alt="Selected Chest Radiograph Preview">
+                                </div>
+
+                                <div id="fileSelectedTag" class="file-selected-pill"></div>
+
+                                <!-- SENSITIVITY THRESHOLD SLIDER -->
+                                <div class="form-row">
+                                    <div class="form-row-label">
+                                        <span>Detection Sensitivity Threshold</span>
+                                        <span id="confValueDisplay"
+                                            style="color: var(--primary-cyan); font-weight: 700; font-family: 'JetBrains Mono', monospace;">
+                                            {{ "%.2f"|format(conf_thresh|default(0.04)) }}
+                                        </span>
+                                    </div>
+                                    <input type="range" name="conf_thresh" class="slider-range" min="0.02" max="0.50"
+                                        step="0.01" value="{{ conf_thresh|default(0.04) }}"
+                                        oninput="document.getElementById('confValueDisplay').textContent = parseFloat(this.value).toFixed(2)">
+                                </div>
+
+                                <!-- PREPROCESSING TOGGLES -->
+                                <div class="toggle-options-grid">
+                                    <label class="custom-toggle-card"
+                                        title="Contrast Limited Adaptive Histogram Equalization - sharpens faint lung opacities">
+                                        <span class="custom-toggle-label">CLAHE Contrast</span>
+                                        <div class="toggle-switch">
+                                            <input type="checkbox" name="use_clahe" value="true" {% if
+                                                clahe_enabled|default(true) %}checked{% endif %}>
+                                            <span class="toggle-slider"></span>
+                                        </div>
+                                    </label>
+
+                                    <label class="custom-toggle-card"
+                                        title="Test-Time Augmentation - multi-angle inference pass for detection stability">
+                                        <span class="custom-toggle-label">TTA Augmentation</span>
+                                        <div class="toggle-switch">
+                                            <input type="checkbox" name="use_tta" value="true" {% if
+                                                tta_enabled|default(true) %}checked{% endif %}>
+                                            <span class="toggle-slider"></span>
+                                        </div>
+                                    </label>
+                                </div>
+
+                                <button type="submit" class="btn-analyze-submit" id="analyzeBtn">
+                                    <i class="fa-solid fa-microscope"></i>
+                                    Analyze Chest Radiograph
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+
+                    <!-- RIGHT OUTPUT & DIAGNOSTIC CONSOLE COLUMN -->
+                    <div class="results-panel-col">
+
+                        {% if result %}
+
+                        <!-- RESULT STATUS ALERT BANNER -->
+                        {% if not is_valid_xray %}
+                        <div class="result-banner result-invalid">
+                            <i class="fa-solid fa-circle-xmark"
+                                style="font-size: 28px; color: var(--accent-rose); flex-shrink: 0; margin-top: 2px;"></i>
+                            <div>
+                                <div class="result-banner-title">{{ result }}</div>
+                                <div class="result-banner-meta">
+                                    PneuScan AI strictly validates anatomical thoracic cavity structure. Non-chest
+                                    X-rays (extremity, dental, skull, pelvis), photographs, and other medical scans are
+                                    strictly rejected. Please upload a genuine human chest radiograph.
+                                </div>
+                            </div>
+                        </div>
+                        <div class="action-bar" style="margin-top: 20px;">
+                            <a href="{{ url_for('diagnostic_center') }}" class="btn-action btn-action-primary">
+                                <i class="fa-solid fa-arrow-rotate-left"></i> Upload New Chest X-Ray
+                            </a>
+                            <a href="{{ url_for('history') }}" class="btn-action">
+                                <i class="fa-solid fa-folder-open"></i> View Patient History
+                            </a>
+                        </div>
+                        {% else %}
+                        <div
+                            class="result-banner {% if detections > 0 %}result-positive{% else %}result-negative{% endif %}">
+                            <i class="fa-solid {% if detections > 0 %}fa-lungs-virus{% else %}fa-circle-check{% endif %}"
+                                style="font-size: 28px; flex-shrink: 0; margin-top: 2px;"></i>
+                            <div style="flex: 1;">
+                                <div class="result-banner-title">{{ result }}</div>
+
+                                {% if detections > 0 %}
+                                <div class="result-banner-meta">
+                                    <!-- LATERALITY CLASSIFICATION -->
+                                    {% if 'Bilateral' in localization %}
+                                    <span class="badge-laterality badge-bilateral"
+                                        title="Both left and right lungs have infection spots">
+                                        <i class="fa-solid fa-arrows-split-up-and-left"></i> Both Lungs Affected
+                                        (Bilateral)
+                                    </span>
+                                    <span class="badge-subtype"
+                                        title="Spread across both lungs; typical pattern for viral or walking pneumonia">
+                                        <i class="fa-solid fa-diagram-project"></i> Pattern: Spread Across Both Lungs
+                                        (Viral / Bronchopneumonia)
+                                    </span>
+                                    {% elif 'Right Lung' in localization %}
+                                    <span class="badge-laterality badge-unilateral"
+                                        title="Infection is concentrated in the right lung only">
+                                        <i class="fa-solid fa-arrow-right"></i> Right Lung Affected (Unilateral)
+                                    </span>
+                                    <span class="badge-subtype"
+                                        title="Single solid patch; typical pattern for bacterial pneumonia">
+                                        <i class="fa-solid fa-shapes"></i> Pattern: Single Solid Patch (Lobar /
+                                        Bacterial Pattern)
+                                    </span>
+                                    {% elif 'Left Lung' in localization %}
+                                    <span class="badge-laterality badge-unilateral"
+                                        title="Infection is concentrated in the left lung only">
+                                        <i class="fa-solid fa-arrow-left"></i> Left Lung Affected (Unilateral)
+                                    </span>
+                                    <span class="badge-subtype"
+                                        title="Single solid patch; typical pattern for bacterial pneumonia">
+                                        <i class="fa-solid fa-shapes"></i> Pattern: Single Solid Patch (Lobar /
+                                        Bacterial Pattern)
+                                    </span>
+                                    {% else %}
+                                    <span class="badge-laterality badge-unilateral"
+                                        title="Infection clustered near the central airways">
+                                        <i class="fa-solid fa-circle-dot"></i> Central / Middle Chest Distribution
+                                    </span>
+                                    {% endif %}
+
+                                    <span style="font-size: 11.5px; color: var(--text-muted); margin-left: 4px;">
+                                        Spread: <strong>{{ risk_level }}</strong>
+                                    </span>
+                                </div>
+                                {% else %}
+                                <div class="result-banner-meta">
+                                    <span>Radiographic Finding: <strong>Healthy / Clear Lungs (No infection patches
+                                            detected)</strong></span>
+                                </div>
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        <!-- KEY QUANTITATIVE METRICS -->
+                        <div class="metrics-grid">
+                            <div class="metric-card">
+                                <div
+                                    class="metric-value {% if detections > 0 %}metric-val-danger{% else %}metric-val-success{% endif %}">
+                                    {{ detections }}
+                                </div>
+                                <div class="metric-label">Suspect Regions</div>
+                            </div>
+
+                            <div class="metric-card">
+                                <div
+                                    class="metric-value {% if max_confidence >= 60 %}metric-val-danger{% elif max_confidence > 0 %}metric-val-warning{% else %}metric-val-normal{% endif %}">
+                                    {{ max_confidence }}%
+                                </div>
+                                <div class="metric-label">Peak Diagnostic Confidence</div>
+                            </div>
+
+                            <div class="metric-card">
+                                <div class="metric-value metric-val-normal">{{ total_area_pct }}%</div>
+                                <div class="metric-label">Affected Field Ratio</div>
+                            </div>
+
+                            <div class="metric-card">
+                                <div class="metric-value metric-val-normal" style="font-size: 15px; margin-top: 5px;">
+                                    {{ risk_level.split(' ')[0] if risk_level else 'CLEAR' }}
+                                </div>
+                                <div class="metric-label">Severity Category</div>
+                            </div>
+                        </div>
+
+                        <!-- TABBED RADIOGRAPH INSPECTION CONSOLE -->
+                        <div class="card">
+                            <div class="viewer-header">
+                                <div class="card-title">
+                                    <i class="fa-solid fa-eye" style="color: var(--primary-cyan);"></i>
+                                    Radiograph Inspection Workspace
+                                </div>
+                                <div class="tabs-nav">
+                                    <button type="button" class="tab-btn active" onclick="switchTab('boxes', event)">AI
+                                        Bounding Boxes</button>
+                                    <button type="button" class="tab-btn" onclick="switchTab('heatmap', event)">Thermal
+                                        Heatmap</button>
+                                    <button type="button" class="tab-btn" onclick="switchTab('enhanced', event)">CLAHE
+                                        Enhanced</button>
+                                    <button type="button" class="tab-btn" onclick="switchTab('original', event)">Raw
+                                        Radiograph</button>
+                                </div>
+                            </div>
+
+                            <div class="image-viewer-container">
+                                {% if result_image %}
+                                <img src="{{ result_image }}" id="img-boxes" class="viewer-img active"
+                                    alt="YOLO Detection Boxes Annotated Radiograph">
+                                {% endif %}
+                                {% if heatmap_image %}
+                                <img src="{{ heatmap_image }}" id="img-heatmap" class="viewer-img"
+                                    alt="Thermal Opacity Heatmap">
+                                {% endif %}
+                                {% if enhanced_image %}
+                                <img src="{{ enhanced_image }}" id="img-enhanced" class="viewer-img"
+                                    alt="CLAHE Enhanced Image">
+                                {% endif %}
+                                {% if original_image %}
+                                <img src="{{ original_image }}" id="img-original" class="viewer-img"
+                                    alt="Original Chest Radiograph">
+                                {% endif %}
+                            </div>
+
+                            <!-- DETECTED REGIONS TABLE -->
+                            {% if boxes and boxes|length > 0 %}
+                            <div class="table-container">
+                                <table class="clinical-table">
+                                    <thead>
+                                        <tr>
+                                            <th># Region</th>
+                                            <th>Anatomical Localization</th>
+                                            <th>Clinical Confidence</th>
+                                            <th>Lung Coverage</th>
+                                            <th>Bounding Coordinates [X1, Y1, X2, Y2]</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for b in boxes %}
+                                        <tr>
+                                            <td><strong>#{{ b.id }}</strong></td>
+                                            <td>
+                                                <i class="fa-solid fa-crosshairs"
+                                                    style="color: var(--primary-cyan); margin-right: 6px;"></i>
+                                                {{ b.location }}
+                                            </td>
+                                            <td>
+                                                <span class="table-badge"
+                                                    style="background: rgba(6, 182, 212, 0.15); color: var(--primary-cyan);">
+                                                    {{ b.confidence }}%
+                                                </span>
+                                                {% if b.raw_confidence %}
+                                                <span
+                                                    style="font-size: 11px; color: var(--text-muted); display: block; margin-top: 2px;">
+                                                    (Raw YOLO Tensor: {{ b.raw_confidence }}%)
+                                                </span>
+                                                {% endif %}
+                                            </td>
+                                            <td>{{ b.area_pct }}% of field</td>
+                                            <td
+                                                style="font-family: 'JetBrains Mono', monospace; font-size: 11.5px; color: var(--text-muted);">
+                                                [{{ b.coords[0] }}, {{ b.coords[1] }}, {{ b.coords[2] }}, {{
+                                                b.coords[3] }}]
+                                            </td>
+                                        </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                            {% else %}
+                            <div
+                                style="margin-top: 16px; padding: 12px 16px; background: rgba(16, 185, 129, 0.08); border-radius: 10px; border: 1px solid rgba(16, 185, 129, 0.25); font-size: 13px; color: #a7f3d0;">
+                                <i class="fa-solid fa-circle-check" style="margin-right: 8px;"></i>
+                                <strong>Clear Lung Fields:</strong> No focal opacities or consolidation exceeding the
+                                sensitivity threshold detected in the pulmonary fields.
+                            </div>
+                            {% endif %}
+                        </div>
+
+                        <!-- AI CLINICAL DECISION SUPPORT (CDSS) & PHYSICIAN RECOMMENDATIONS -->
+                        <div class="cdss-card {% if detections > 0 %}cdss-positive{% else %}cdss-negative{% endif %}">
+                            <div class="cdss-header">
+                                <div class="cdss-header-title">
+                                    <i class="fa-solid {% if detections > 0 %}fa-heart-pulse{% else %}fa-circle-check{% endif %}"
+                                        style="color: var(--primary-cyan);"></i>
+                                    <span>AI Diagnostic Guidance &amp; Treatment Suggestions</span>
+                                </div>
+                                <div class="cdss-mode-toggle">
+                                    <button type="button" class="cdss-mode-btn active" id="btn-cdss-simple"
+                                        onclick="switchCdssMode('simple')">
+                                        <i class="fa-solid fa-face-smile"></i> Plain English (Easy to Understand)
+                                    </button>
+                                    <button type="button" class="cdss-mode-btn" id="btn-cdss-clinical"
+                                        onclick="switchCdssMode('clinical')">
+                                        <i class="fa-solid fa-stethoscope"></i> Doctor / Clinical View
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- ========================================== -->
+                            <!-- VIEW 1: PLAIN ENGLISH (EASY TO UNDERSTAND) -->
+                            <!-- ========================================== -->
+                            <div id="cdss-simple-view">
+                                {% if detections > 0 %}
+
+                                <!-- SIMPLE FINDING & TYPE -->
+                                <div class="cdss-grid">
+                                    <div class="cdss-simple-card">
+                                        <div class="cdss-simple-card-title rose">
+                                            <i class="fa-solid fa-lungs"></i>
+                                            <span>1. What Did the X-Ray Find? (In Simple Words)</span>
+                                        </div>
+                                        <p class="cdss-text">
+                                            Healthy lungs show up dark on an X-ray because air does not block X-ray
+                                            beams.
+                                            In this scan, the AI found <strong>{{ detections }} cloudy white area{% if
+                                                detections > 1 %}s{% endif %}</strong>
+                                            in your <strong>{{ localization }}</strong>.
+                                            This cloudiness means the tiny air sacs in the lung have become filled with
+                                            fluid, pus, or mucus caused by an infection.
+                                        </p>
+                                    </div>
+
+                                    <div class="cdss-simple-card">
+                                        <div class="cdss-simple-card-title purple">
+                                            <i class="fa-solid fa-virus-covid"></i>
+                                            <span>2. Which Type of Pneumonia Is Most Likely?</span>
+                                        </div>
+                                        <p class="cdss-text">
+                                            {% if 'Bilateral' in localization %}
+                                            <strong>Likely Type: Viral Pneumonia or "Walking" Pneumonia.</strong><br>
+                                            <strong>How the AI knows:</strong> Because the infection spots are
+                                            <em>scattered across both lungs</em> (left and right), rather than staying
+                                            in one tight clump. Viruses (like Flu, COVID-19, or RSV) and milder bacteria
+                                            (<em>Mycoplasma</em>) typically spread through both lungs.<br>
+                                            <em>Note: Regular antibiotic pills do not cure viruses; they need rest,
+                                                fluids, and fever medicine.</em>
+                                            {% else %}
+                                            <strong>Likely Type: Typical Bacterial Pneumonia.</strong><br>
+                                            <strong>How the AI knows:</strong> Because the infection forms a <em>single
+                                                solid patch in one lung</em> (called "lobar consolidation"). Common
+                                            bacteria (like <em>Streptococcus pneumoniae</em>) usually settle in one
+                                            specific section of a lung and are treated with targeted antibiotic
+                                            medicines.
+                                            {% endif %}
+                                        </p>
+                                    </div>
+                                </div>
+
+                                <!-- TESTS & TRIAGE -->
+                                <div class="cdss-grid">
+                                    <div class="cdss-simple-card">
+                                        <div class="cdss-simple-card-title">
+                                            <i class="fa-solid fa-vial"></i>
+                                            <span>3. Tests Your Doctor Will Usually Order Next</span>
+                                        </div>
+                                        <ul class="simple-pill-list">
+                                            <li class="simple-pill-item">
+                                                <i class="fa-solid fa-check-circle"
+                                                    style="color: var(--primary-cyan);"></i>
+                                                <div><strong>Procalcitonin Blood Test:</strong> A quick blood test that
+                                                    confirms whether the infection is from bacteria or a virus so you do
+                                                    not take unneeded antibiotics.</div>
+                                            </li>
+                                            <li class="simple-pill-item">
+                                                <i class="fa-solid fa-check-circle"
+                                                    style="color: var(--primary-cyan);"></i>
+                                                <div><strong>Blood Count (CBC) &amp; CRP:</strong> Checks your white
+                                                    blood cell count (your body's infection-fighting soldiers) and
+                                                    general body inflammation.</div>
+                                            </li>
+                                            <li class="simple-pill-item">
+                                                <i class="fa-solid fa-check-circle"
+                                                    style="color: var(--primary-cyan);"></i>
+                                                <div><strong>Cough / Phlegm Sample:</strong> Testing your cough mucus in
+                                                    a lab to pinpoint the exact germ and pick the most effective
+                                                    medicine.</div>
+                                            </li>
+                                            <li class="simple-pill-item">
+                                                <i class="fa-solid fa-check-circle"
+                                                    style="color: var(--primary-cyan);"></i>
+                                                <div><strong>Fingertip Oxygen Meter:</strong> A painless finger clip to
+                                                    make sure your blood oxygen stays at a safe level (95% or higher).
+                                                </div>
+                                            </li>
+                                        </ul>
+                                    </div>
+
+                                    <div class="cdss-simple-card">
+                                        <div class="cdss-simple-card-title amber">
+                                            <i class="fa-solid fa-bed-pulse"></i>
+                                            <span>4. Home Care vs. Hospital Stay (How Doctors Decide)</span>
+                                        </div>
+                                        <p class="cdss-text">
+                                            Doctors use a simple 5-question safety check called <strong>CURB-65</strong>
+                                            (checking Confusion, Kidney waste, Breathing speed, Blood pressure, and Age
+                                            65+):
+                                        </p>
+                                        <ul class="simple-pill-list">
+                                            <li class="simple-pill-item">
+                                                <i class="fa-solid fa-house" style="color: var(--accent-emerald);"></i>
+                                                <div><strong>Low Risk (0–1 points):</strong> Safe to recover at home
+                                                    with oral medicine pills, plenty of fluids, and rest.</div>
+                                            </li>
+                                            <li class="simple-pill-item">
+                                                <i class="fa-solid fa-clock" style="color: var(--accent-amber);"></i>
+                                                <div><strong>Moderate Risk (2 points):</strong> Doctor may suggest a
+                                                    short clinic observation stay (24–48 hours) to ensure breathing is
+                                                    stable.</div>
+                                            </li>
+                                            <li class="simple-pill-item">
+                                                <i class="fa-solid fa-hospital" style="color: var(--accent-rose);"></i>
+                                                <div><strong>High Risk (3+ points):</strong> Hospital stay recommended
+                                                    for IV medicines through the vein and oxygen support.</div>
+                                            </li>
+                                        </ul>
+                                    </div>
+                                </div>
+
+                                <!-- TREATMENT SUGGESTIONS -->
+                                <div class="cdss-simple-card">
+                                    <div class="cdss-simple-card-title emerald">
+                                        <i class="fa-solid fa-capsules"></i>
+                                        <span>5. Suggested Treatments &amp; How to Take Care of Yourself</span>
+                                    </div>
+                                    <ul class="simple-pill-list">
+                                        <li class="simple-pill-item">
+                                            <i class="fa-solid fa-pills" style="color: var(--primary-blue);"></i>
+                                            <div><strong>Antibiotic Medicines (if bacterial):</strong> Oral antibiotic
+                                                pills (such as Amoxicillin or Azithromycin) prescribed by a doctor for 5
+                                                to 7 days. <em>Important: Always finish all the tablets even if you feel
+                                                    completely better early.</em></div>
+                                        </li>
+                                        <li class="simple-pill-item">
+                                            <i class="fa-solid fa-mug-hot" style="color: var(--accent-amber);"></i>
+                                            <div><strong>Drink Plenty of Warm Fluids:</strong> Warm water, clear soups,
+                                                and herbal teas keep lung mucus thin so you can cough it out easily.
+                                            </div>
+                                        </li>
+                                        <li class="simple-pill-item">
+                                            <i class="fa-solid fa-bed" style="color: var(--primary-cyan);"></i>
+                                            <div><strong>Complete Bed Rest:</strong> Give your body time to heal. Avoid
+                                                physical exertion and stay in a well-ventilated, smoke-free room.</div>
+                                        </li>
+                                        <li class="simple-pill-item">
+                                            <i class="fa-solid fa-temperature-arrow-down"
+                                                style="color: var(--accent-emerald);"></i>
+                                            <div><strong>Fever &amp; Pain Relief:</strong> Paracetamol (Acetaminophen)
+                                                or Ibuprofen to safely reduce fever and relieve body aches.</div>
+                                        </li>
+                                        <li class="simple-pill-item">
+                                            <i class="fa-solid fa-lungs" style="color: var(--accent-purple);"></i>
+                                            <div><strong>Hospital Care (for severe cases):</strong> Intravenous (IV)
+                                                antibiotics given directly into the blood, and breathing oxygen via a
+                                                soft nose mask.</div>
+                                        </li>
+                                    </ul>
+                                </div>
+
+                                <!-- RED FLAG WARNINGS -->
+                                <div class="cdss-alert-box">
+                                    <div class="cdss-section-title rose">
+                                        <i class="fa-solid fa-triangle-exclamation"></i>
+                                        <span>6. Danger Signs — Go to the Emergency Room (ER) Immediately If:</span>
+                                    </div>
+                                    <p class="cdss-text">
+                                        &bull; You have severe difficulty breathing or cannot speak in full sentences
+                                        without gasping.<br>
+                                        &bull; Your lips, tongue, face, or fingernails turn pale, grayish, or
+                                        bluish.<br>
+                                        &bull; You feel sharp, stabbing chest pain whenever taking a deep breath or
+                                        coughing.<br>
+                                        &bull; High fever stays above 102°F (39°C) and does not go down after 2 to 3
+                                        days of medicine.<br>
+                                        &bull; The patient becomes confused, extremely dizzy, or difficult to wake up
+                                        (especially in seniors).
+                                    </p>
+                                </div>
+
+                                <!-- MEDICAL TERMS GLOSSARY -->
+                                <div class="terms-glossary-card">
+                                    <div class="cdss-simple-card-title">
+                                        <i class="fa-solid fa-book-medical"></i>
+                                        <span>Plain-English Medical Terms Dictionary (Understand Every Word)</span>
+                                    </div>
+                                    <p class="cdss-text" style="font-size: 12px;">
+                                        Here are simple, everyday explanations for all the medical terms used in this
+                                        report:
+                                    </p>
+
+                                    <div class="terms-grid">
+                                        <div class="term-item">
+                                            <span class="term-badge">Opacity</span>
+                                            <p class="term-desc">A white, cloudy spot on an X-ray where healthy black
+                                                air should normally be.</p>
+                                        </div>
+                                        <div class="term-item">
+                                            <span class="term-badge">Consolidation</span>
+                                            <p class="term-desc">When spongy lung air sacs get filled up with fluid,
+                                                pus, or mucus, making the lung tissue solid.</p>
+                                        </div>
+                                        <div class="term-item">
+                                            <span class="term-badge">Infiltrate</span>
+                                            <p class="term-desc">Any liquid or inflammatory cells that have leaked into
+                                                lung tissues because of an infection.</p>
+                                        </div>
+                                        <div class="term-item">
+                                            <span class="term-badge">Bilateral vs. Unilateral</span>
+                                            <p class="term-desc"><strong>Bilateral:</strong> Both left and right lungs
+                                                are affected. <strong>Unilateral:</strong> Only one lung is affected.
+                                            </p>
+                                        </div>
+                                        <div class="term-item">
+                                            <span class="term-badge">Lobar Pneumonia</span>
+                                            <p class="term-desc">Infection concentrated in one specific lobe (section)
+                                                of a lung; classic sign of bacterial infection.</p>
+                                        </div>
+                                        <div class="term-item">
+                                            <span class="term-badge">Bronchopneumonia</span>
+                                            <p class="term-desc">Infection scattered in patches along the breathing
+                                                tubes in both lungs; common in viral infections.</p>
+                                        </div>
+                                        <div class="term-item">
+                                            <span class="term-badge">Procalcitonin (PCT)</span>
+                                            <p class="term-desc">A substance in blood that shoots up with bacteria,
+                                                telling doctors if antibiotic pills will actually help.</p>
+                                        </div>
+                                        <div class="term-item">
+                                            <span class="term-badge">CBC &amp; CRP Tests</span>
+                                            <p class="term-desc">Simple blood tests measuring your infection-fighting
+                                                white blood cells and total body inflammation.</p>
+                                        </div>
+                                        <div class="term-item">
+                                            <span class="term-badge">CURB-65 Score</span>
+                                            <p class="term-desc">A 5-point checklist doctors use to decide if a patient
+                                                can stay home or needs a hospital bed.</p>
+                                        </div>
+                                        <div class="term-item">
+                                            <span class="term-badge">Defervescence</span>
+                                            <p class="term-desc">The medical term for when a patient's fever breaks and
+                                                body temperature returns to normal.</p>
+                                        </div>
+                                        <div class="term-item">
+                                            <span class="term-badge">Pleural Effusion</span>
+                                            <p class="term-desc">Excess water collecting in the thin space between the
+                                                lung and the ribs (chest wall).</p>
+                                        </div>
+                                        <div class="term-item">
+                                            <span class="term-badge">Antimicrobial / Antibiotic</span>
+                                            <p class="term-desc">Medicines that kill bacteria. They work against
+                                                bacterial pneumonia but do not cure viral infections.</p>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {% else %}
+
+                                <!-- SIMPLE CLEAR RADIOGRAPH ADVISORY -->
+                                <div class="cdss-simple-card">
+                                    <div class="cdss-simple-card-title emerald">
+                                        <i class="fa-solid fa-circle-check"></i>
+                                        <span>Good News: Your Lungs Look Clear!</span>
+                                    </div>
+                                    <p class="cdss-text">
+                                        <strong>No Pneumonia Found:</strong> The AI scanned your chest radiograph and
+                                        found <strong>no cloudy fluid patches or lung infections</strong>.<br><br>
+                                        <strong>Important Advice from Doctors:</strong><br>
+                                        &bull; A clear X-ray is great news, but very early infections, bronchitis in the
+                                        throat, or dehydration might not show up on an X-ray right away.<br>
+                                        &bull; If you are still coughing, having difficulty breathing, or running a high
+                                        fever, please consult your doctor for a physical examination and vital sign
+                                        check.
+                                    </p>
+                                </div>
+
+                                {% endif %}
+                            </div>
+
+                            <!-- ========================================== -->
+                            <!-- VIEW 2: CLINICAL / DOCTOR VIEW (TECHNICAL) -->
+                            <!-- ========================================== -->
+                            <div id="cdss-clinical-view" style="display: none;">
+                                {% if detections > 0 %}
+
+                                <!-- ETIOLOGICAL & MORPHOLOGICAL CLASSIFICATION GRID -->
+                                <div class="cdss-grid">
+                                    <div class="cdss-section-box">
+                                        <div class="cdss-section-title rose">
+                                            <i class="fa-solid fa-lungs"></i>
+                                            <span>Laterality &amp; Radiographic Pattern</span>
+                                        </div>
+                                        <p class="cdss-text">
+                                            {% if 'Bilateral' in localization %}
+                                            <strong>Bilateral Distribution:</strong> Multiple opacities identified
+                                            spanning both pulmonary hemithoraces. Suggests <strong>diffuse interstitial
+                                                infiltration or multifocal bronchopneumonia</strong> rather than an
+                                            isolated lobar event.
+                                            {% elif 'Right Lung' in localization %}
+                                            <strong>Unilateral Distribution (Right Lung):</strong> Focal opacity
+                                            confined to the right pulmonary field. Typical radiographic appearance of
+                                            <strong>acute lobar or segmental consolidation</strong>.
+                                            {% elif 'Left Lung' in localization %}
+                                            <strong>Unilateral Distribution (Left Lung):</strong> Focal opacity confined
+                                            to the left pulmonary field. Typical radiographic appearance of
+                                            <strong>acute lobar or segmental consolidation</strong>.
+                                            {% else %}
+                                            <strong>Central / Perihilar Distribution:</strong> Opacities clustered in
+                                            the perihilar or peribronchial vascular markings.
+                                            {% endif %}
+                                        </p>
+                                    </div>
+
+                                    <div class="cdss-section-box">
+                                        <div class="cdss-section-title purple">
+                                            <i class="fa-solid fa-bacteria"></i>
+                                            <span>Differential Diagnosis by Pneumonia Subtype</span>
+                                        </div>
+                                        <p class="cdss-text">
+                                            {% if 'Bilateral' in localization %}
+                                            <strong>Primary Differentials to Consider:</strong><br>
+                                            &bull; <em>Viral Pneumonia:</em> Influenza A/B, COVID-19/SARS-CoV-2, RSV,
+                                            Adenovirus.<br>
+                                            &bull; <em>Atypical Pneumonia:</em> <em>Mycoplasma pneumoniae</em>,
+                                            <em>Chlamydia pneumoniae</em>, <em>Legionella</em>.<br>
+                                            &bull; <em>Multifocal Bacterial Bronchopneumonia:</em> <em>S. aureus</em>,
+                                            secondary bacterial infection.
+                                            {% else %}
+                                            <strong>Primary Differentials to Consider:</strong><br>
+                                            &bull; <em>Typical Bacterial CAP:</em> <em>Streptococcus pneumoniae</em>
+                                            (most frequent), <em>Klebsiella pneumoniae</em>, <em>Haemophilus
+                                                influenzae</em>.<br>
+                                            &bull; <em>Aspiration Pneumonia:</em> Mixed anaerobes (if dependent
+                                            segment/posterior upper or superior lower lobe).<br>
+                                            &bull; <em>Post-obstructive consolidation / atelectasis.</em>
+                                            {% endif %}
+                                        </p>
+                                    </div>
+                                </div>
+
+                                <!-- RECOMMENDED DIAGNOSTIC WORKUP FOR CLINICIAN -->
+                                <div class="cdss-grid">
+                                    <div class="cdss-section-box">
+                                        <div class="cdss-section-title">
+                                            <i class="fa-solid fa-vial-virus"></i>
+                                            <span>Recommended Laboratory &amp; Diagnostic Workup</span>
+                                        </div>
+                                        <ul class="cdss-list">
+                                            <li><strong>Serum Procalcitonin (PCT):</strong> Evaluate bacterial vs. viral
+                                                etiology (PCT &gt; 0.25 &mu;g/L strongly favors bacterial etiology).
+                                            </li>
+                                            <li><strong>Inflammatory Markers &amp; CBC:</strong> Quantitative CRP, ESR,
+                                                and Complete Blood Count with differential (neutrophilic leukocytosis,
+                                                bandemia).</li>
+                                            <li><strong>Microbiology:</strong> Sputum Gram stain &amp; culture; blood
+                                                cultures (prior to antimicrobial initiation in hospitalized patients).
+                                            </li>
+                                            <li><strong>Urinary Antigens:</strong> Test for <em>S. pneumoniae</em> and
+                                                <em>Legionella pneumophila</em> in moderate-to-severe presentation.</li>
+                                        </ul>
+                                    </div>
+
+                                    <div class="cdss-section-box">
+                                        <div class="cdss-section-title amber">
+                                            <i class="fa-solid fa-chart-line"></i>
+                                            <span>Severity Scoring &amp; Triage (CURB-65 / PSI)</span>
+                                        </div>
+                                        <p class="cdss-text">
+                                            Calculate the <strong>CURB-65 Score</strong> to guide outpatient vs.
+                                            inpatient disposition:
+                                        </p>
+                                        <ul class="cdss-list">
+                                            <li><strong>Score 0&ndash;1:</strong> Low risk &bull; Suitable for
+                                                outpatient therapy.</li>
+                                            <li><strong>Score 2:</strong> Moderate risk &bull; Consider short hospital
+                                                admission or close outpatient observation.</li>
+                                            <li><strong>Score 3&ndash;5:</strong> High risk &bull; Inpatient admission
+                                                recommended; evaluate ICU admission for score &ge; 4.</li>
+                                        </ul>
+                                    </div>
+                                </div>
+
+                                <!-- EMPIRIC GUIDELINE CONSIDERATIONS FOR PHYSICIAN -->
+                                <div class="cdss-guidelines-box">
+                                    <div class="cdss-section-title" style="color: var(--primary-blue);">
+                                        <i class="fa-solid fa-pills"></i>
+                                        <span>Empiric Antimicrobial Considerations (ATS / IDSA Guidelines &mdash; For
+                                            Physician Discretion)</span>
+                                    </div>
+                                    <p class="cdss-text" style="font-size: 12px; margin-bottom: 6px;">
+                                        <em>Note: These are clinical guideline references for the attending physician.
+                                            Final drug selection, dosage, and route must be tailored to the patient's
+                                            renal function, allergy profile, and institutional antibiograms:</em>
+                                    </p>
+                                    <ul class="cdss-list">
+                                        <li><strong>Outpatient (No comorbidities):</strong> High-dose Amoxicillin (1g PO
+                                            TID) OR Doxycycline (100mg PO BID) OR Macrolide (if local resistance &lt;
+                                            25%).</li>
+                                        <li><strong>Outpatient (With comorbidities &mdash; COPD, diabetes,
+                                                cardiac):</strong> Combination therapy with Amoxicillin/clavulanate
+                                            (875/125mg BID) + Azithromycin/Doxycycline, OR Respiratory Fluoroquinolone
+                                            monotherapy (Levofloxacin 750mg QD / Moxifloxacin 400mg QD).</li>
+                                        <li><strong>Inpatient (Non-severe ward):</strong> Beta-lactam (Ceftriaxone 1g-2g
+                                            IV QD or Ampicillin/sulbactam 1.5g-3g IV q6h) + Macrolide (Azithromycin
+                                            500mg IV/PO QD).</li>
+                                    </ul>
+                                </div>
+
+                                <!-- COMPLICATION MONITORING -->
+                                <div class="cdss-alert-box">
+                                    <div class="cdss-section-title rose">
+                                        <i class="fa-solid fa-triangle-exclamation"></i>
+                                        <span>Clinical Monitoring &amp; Radiographic Follow-Up</span>
+                                    </div>
+                                    <p class="cdss-text">
+                                        &bull; <strong>48&ndash;72h Clinical Response Window:</strong> If patient fails
+                                        to show clinical defervescence or oxygenation improves within 48 to 72 hours,
+                                        evaluate for treatment failure, resistant pathogens, or complications (e.g.,
+                                        parapneumonic pleural effusion, empyema, lung abscess).<br>
+                                        &bull; <strong>Repeat Imaging:</strong> Consider repeat frontal radiograph or
+                                        thoracic ultrasound if pleural effusion or chest pain worsening occurs.
+                                    </p>
+                                </div>
+
+                                {% else %}
+
+                                <!-- NEGATIVE / CLEAR RADIOGRAPH ADVISORY FOR PHYSICIAN -->
+                                <div class="cdss-section-box">
+                                    <div class="cdss-section-title" style="color: var(--accent-emerald);">
+                                        <i class="fa-solid fa-circle-check"></i>
+                                        <span>Radiological Impression: Clear Pulmonary Fields</span>
+                                    </div>
+                                    <p class="cdss-text">
+                                        <strong>No Focal Opacities Detected:</strong> The thoracic lung fields do not
+                                        demonstrate focal alveolar consolidation, gross cavitation, or identifiable
+                                        interstitial infiltrates above the sensitivity threshold.<br><br>
+                                        <strong>Physician Caveats:</strong><br>
+                                        &bull; An unremarkable frontal radiograph does <em>not</em> exclude early-stage
+                                        infection (neutropenic patients or dehydration may show delayed radiographic
+                                        consolidation).<br>
+                                        &bull; Early viral pneumonitis (e.g. COVID-19/influenza), tracheobronchitis, or
+                                        atypical infections may present with subtle ground-glass changes better
+                                        delineated on high-resolution thoracic CT.<br>
+                                        &bull; If patient presents with unexplained hypoxia, pleurisy, or persistent
+                                        fever, correlate with vital signs, SpO2, and consider thoracic CT or viral
+                                        respiratory PCR panel.
+                                    </p>
+                                </div>
+
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        <!-- ACTION BAR (INCLUDES PRESERVED PRINT DIAGNOSTIC REPORT) -->
+                        <div class="action-bar">
+                            <button type="button" class="btn-action btn-action-primary" onclick="window.print()">
+                                <i class="fa-solid fa-print"></i> Print Diagnostic Report
+                            </button>
+
+                            {% if result_image %}
+                            <a href="{{ result_image }}" download="pneuscan_detection.jpg" class="btn-action">
+                                <i class="fa-solid fa-download"></i> Save Detection Image
+                            </a>
+                            {% endif %}
+
+                            <a href="{{ url_for('history') }}" class="btn-action">
+                                <i class="fa-solid fa-folder-open"></i> View All Patient Records
+                            </a>
+                        </div>
+
+                        <!-- PRINT-ONLY SIGNATURE BLOCK -->
+                        <div class="print-signature-box">
+                            <div>
+                                <p style="font-size: 12px; margin-bottom: 40px;">Reporting Radiologist Signature:</p>
+                                <div
+                                    style="border-top: 1px solid #000; width: 220px; text-align: center; padding-top: 4px; font-size: 11px;">
+                                    {{ user }}
+                                </div>
+                            </div>
+                            <div>
+                                <p style="font-size: 12px; margin-bottom: 40px;">Attending Physician Review:</p>
+                                <div
+                                    style="border-top: 1px solid #000; width: 220px; text-align: center; padding-top: 4px; font-size: 11px;">
+                                    Date &amp; Verification Stamp
+                                </div>
+                            </div>
+                        </div>
+                        {% endif %} <!-- End of if not is_valid_xray / else -->
+
+                        {% else %}
+
+                        <!-- EMPTY INITIAL STATE (BEFORE IMAGE ANALYSIS) -->
+                        <div class="card" style="text-align: center; padding: 60px 24px;">
+                            <i class="fa-solid fa-lungs"
+                                style="font-size: 56px; color: var(--primary-cyan); opacity: 0.4; margin-bottom: 18px;"></i>
+                            <h2 style="font-family: 'Outfit', sans-serif; font-size: 22px; color: var(--text-main);">No
+                                Radiograph Loaded</h2>
+                            <p
+                                style="color: var(--text-muted); max-width: 480px; margin: 10px auto 0; font-size: 13.5px; line-height: 1.6;">
+                                Upload a frontal chest radiograph (AP/PA view in JPG, PNG, or DICOM format) using the
+                                intake panel on the left to initiate automated neural pneumonia screening.
+                            </p>
+                        </div>
+
+                        {% endif %}
+
+                    </div>
+
+                </div>
+
+            </div>
+
+            <!-- FOOTER -->
+            <footer>
+                <p><strong>PneuScan AI</strong> &bull; Chest Radiography AI Clinical Decision Support Suite</p>
+                <p style="margin-top: 6px; font-size: 11.5px; opacity: 0.8;">
+                    Designed for Radiologist and Physician Clinical Decision Support (CDSS).
+                </p>
+            </footer>
+
+        </main>
+    </div>
+
+    <!-- JAVASCRIPT LOGIC -->
+    <script>
+        // Apply theme from storage and synchronize both keys
+        function applyStoredTheme() {
+            try {
+                const storedTheme = localStorage.getItem('pneuscan-theme') || localStorage.getItem('pneuscan_theme') || 'dark';
+                const isLight = storedTheme === 'light';
+
+                document.documentElement.setAttribute('data-theme', isLight ? 'light' : 'dark');
+                if (isLight) {
+                    document.documentElement.classList.add('light-theme');
+                    document.body.classList.add('light-theme');
+                } else {
+                    document.documentElement.classList.remove('light-theme');
+                    document.body.classList.remove('light-theme');
+                }
+
+                updateThemeControls(isLight);
+            } catch (e) {
+                console.warn('Storage unavailable for theme:', e);
+            }
+        }
+
+        function updateThemeControls(isLight) {
+            const icon = document.getElementById('sidebarThemeIcon');
+            const label = document.getElementById('sidebarThemeLabel');
+            if (icon && label) {
+                icon.className = isLight ? 'fa-solid fa-sun' : 'fa-solid fa-moon';
+                label.textContent = isLight ? 'Light Mode' : 'Dark Mode';
+            }
+        }
+
+        function toggleTheme() {
+            const currentTheme = document.documentElement.getAttribute('data-theme') || 'dark';
+            const nextTheme = currentTheme === 'dark' ? 'light' : 'dark';
+            const isLight = nextTheme === 'light';
+
+            document.documentElement.setAttribute('data-theme', nextTheme);
+            if (isLight) {
+                document.documentElement.classList.add('light-theme');
+                document.body.classList.add('light-theme');
+            } else {
+                document.documentElement.classList.remove('light-theme');
+                document.body.classList.remove('light-theme');
+            }
+
+            try {
+                localStorage.setItem('pneuscan-theme', nextTheme);
+                localStorage.setItem('pneuscan_theme', nextTheme);
+            } catch (e) { }
+
+            updateThemeControls(isLight);
+        }
+
+        // Tab Switching for 4-view Image Viewer
+        function switchTab(tabKey, evt) {
+            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+            document.querySelectorAll('.viewer-img').forEach(img => img.classList.remove('active'));
+
+            if (evt && evt.target) {
+                evt.target.classList.add('active');
+            }
+            const targetImg = document.getElementById('img-' + tabKey);
+            if (targetImg) {
+                targetImg.classList.add('active');
+            }
+        }
+
+        // Mode Switching for CDSS (Plain English vs Clinical View)
+        function switchCdssMode(mode) {
+            const simpleView = document.getElementById('cdss-simple-view');
+            const clinicalView = document.getElementById('cdss-clinical-view');
+            const btnSimple = document.getElementById('btn-cdss-simple');
+            const btnClinical = document.getElementById('btn-cdss-clinical');
+
+            if (mode === 'simple') {
+                if (simpleView) simpleView.style.display = 'block';
+                if (clinicalView) clinicalView.style.display = 'none';
+                if (btnSimple) btnSimple.classList.add('active');
+                if (btnClinical) btnClinical.classList.remove('active');
+            } else {
+                if (simpleView) simpleView.style.display = 'none';
+                if (clinicalView) clinicalView.style.display = 'block';
+                if (btnSimple) btnSimple.classList.remove('active');
+                if (btnClinical) btnClinical.classList.add('active');
+            }
+        }
+
+        // File Input Preview and Change Listener
+        const xrayInput = document.getElementById('xrayFile');
+        if (xrayInput) {
+            xrayInput.addEventListener('change', function (event) {
+                const file = event.target.files[0];
+                if (!file) return;
+
+                const fileTag = document.getElementById('fileSelectedTag');
+                fileTag.style.display = 'block';
+                fileTag.textContent = 'Selected File: ' + file.name;
+
+                const previewBox = document.getElementById('previewBox');
+                const previewImage = document.getElementById('previewImage');
+
+                if (file.type.startsWith('image/')) {
+                    const reader = new FileReader();
+                    reader.onload = function (e) {
+                        previewImage.src = e.target.result;
+                        previewBox.style.display = 'block';
+                    };
+                    reader.readAsDataURL(file);
+                } else {
+                    previewBox.style.display = 'none';
+                    fileTag.textContent = 'DICOM Radiograph File Loaded: ' + file.name;
+                }
+            });
+        }
+
+        // Mobile Sidebar Toggle
+        function toggleMobileSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            if (sidebar) {
+                sidebar.classList.toggle('mobile-open');
+            }
+        }
+
+        // Initialize Theme on DOM Ready
+        applyStoredTheme();
+    </script>
+
+</body>
+
+</html>

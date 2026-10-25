@@ -1,0 +1,19 @@
+PNEUSCAN AI - LOCAL RUN
+
+1. Open this folder in VS Code (the folder containing app.py, src/, web_app/, and best.pt).
+2. In Terminal, run:
+   python -m pip install -r requirements.txt
+   python app.py
+3. Open http://127.0.0.1:5000
+
+If requirements.txt is absent, install: flask ultralytics opencv-python numpy pydicom pandas scikit-learn pillow matplotlib onnxruntime
+
+Strict Chest X-Ray Validation:
+Uploaded images are strictly screened by a dedicated 33-class radiograph anatomy classifier (ConvNeXt ONNX in models/bodypart_classifier.onnx) before YOLOv11 inference.
+Images of other body parts (skull, dental, hand, leg, spine, abdomen, pelvis), ordinary photographs, and other modalities (CT, MRI, ultrasound) are strictly rejected with:
+"Invalid Image! Please upload a valid human chest X-ray image for pneumonia detection. Images of other body parts, photographs, and other medical scans are not supported."
+
+To run the automated 9-case validation test suite:
+   python test_strict_validation.py
+To run the web app and REST API integration tests:
+   python test_webapp_integration.py
